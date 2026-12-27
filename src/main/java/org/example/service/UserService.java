@@ -4,10 +4,12 @@ import org.example.dto.UserCreateRequest;
 import org.example.dto.UserResponse;
 import org.example.dto.UserUpdateRequest;
 import org.example.entity.UserEntity;
+import org.example.event.UserEvent;
 import org.example.exception.DuplicateEmailException;
 import org.example.exception.UserNotFoundException;
 import org.example.mapper.UserMapper;
 import org.example.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,10 +21,15 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public UserService(UserRepository userRepository, UserMapper userMapper) {
+    public UserService(
+            UserRepository userRepository,
+            UserMapper userMapper,
+            ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.userMapper = userMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -33,6 +40,11 @@ public class UserService {
         }
 
         UserEntity saved = userRepository.save(userMapper.toEntity(request));
+
+        eventPublisher.publishEvent(
+                new UserEvent(saved.getEmail(), "CREATED")
+        );
+
         return userMapper.toResponse(saved);
     }
 
@@ -65,9 +77,13 @@ public class UserService {
 
     @Transactional
     public void delete(Long id) {
-        if (!userRepository.existsById(id)) {
-            throw new UserNotFoundException(id);
-        }
-        userRepository.deleteById(id);
+        UserEntity entity = userRepository.findById(id)
+                .orElseThrow(() -> new UserNotFoundException(id));
+
+        userRepository.delete(entity);
+
+        eventPublisher.publishEvent(
+                new UserEvent(entity.getEmail(), "DELETED")
+        );
     }
 }
