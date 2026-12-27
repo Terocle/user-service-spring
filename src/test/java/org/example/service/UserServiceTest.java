@@ -14,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -29,6 +30,9 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Spy
     private UserMapper userMapper = new UserMapper();
@@ -118,12 +122,13 @@ class UserServiceTest {
 
     @Test
     void delete_shouldThrowNotFoundWhenMissing() {
-        when(userRepository.existsById(404L)).thenReturn(false);
+        when(userRepository.findById(404L))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.delete(404L))
                 .isInstanceOf(UserNotFoundException.class);
 
-        verify(userRepository, never()).deleteById(any());
+        verify(userRepository, never()).delete(any(UserEntity.class));
     }
 
     private void setIdAndCreatedAt(UserEntity entity, Long id) {
